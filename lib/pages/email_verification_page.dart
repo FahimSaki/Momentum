@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:momentum/components/auth_icon_badge.dart';
 import 'package:momentum/components/responsive_layout.dart';
 import 'package:momentum/services/auth_service.dart';

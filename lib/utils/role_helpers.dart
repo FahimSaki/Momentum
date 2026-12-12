@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Role colours, gradients, icons, labels, and descriptions used across
 /// TeamHomePage, TeamSettingsPage, and TeamDetailsPage.

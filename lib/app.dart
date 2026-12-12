@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:momentum/pages/home_page.dart';
 import 'package:momentum/pages/login_page.dart';
 import 'package:momentum/pages/register_page.dart';

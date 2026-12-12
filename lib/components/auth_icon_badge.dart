@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:momentum/theme/theme.dart';
 
 /// The 80x80 rounded icon badge used at the top of single-purpose auth

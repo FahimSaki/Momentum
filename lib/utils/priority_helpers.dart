@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Priority colours, shared by the task tile chip and the creation dialog so a
 /// priority looks the same everywhere.

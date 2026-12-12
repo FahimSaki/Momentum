@@ -19,7 +19,7 @@ permissions:
   security-events: write
 
 env:
-  FLUTTER_VERSION: "3.47.5"
+  FLUTTER_VERSION: "3.50.3"
   JAVA_VERSION: "17"
   NODE_VERSION: "24"
   APPIMAGETOOL_VERSION: "1.9.1"

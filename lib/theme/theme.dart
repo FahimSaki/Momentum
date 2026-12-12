@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Exported (no leading underscore) so pages can reuse the brand colors
 // instead of re-hardcoding the same hex values — see AuthIconBadge and
