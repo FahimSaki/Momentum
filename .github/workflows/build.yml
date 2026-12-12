@@ -185,7 +185,9 @@ jobs:
         with:
           distribution: "zulu"
           java-version: ${{ env.JAVA_VERSION }}
-
+      - name: Install unzip (Windows)
+        if: matrix.platform == 'windows'
+        run: choco install unzip --no-progress -y
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
