@@ -131,6 +131,10 @@ Stored as bcrypt hashes with 12 rounds. All profile endpoints explicitly exclude
 
 Verification, 2FA, password reset, password change, and account deletion codes are stored on the user document in fields that Mongoose excludes from queries by default (`select: false`), and they are cleared after successful use. Codes expire after 5 minutes (email verification) or 10 minutes (everything else).
 
+### Code Attempt Limits
+
+Every one-time code has its own attempt counter (`otpAttempts.<kind>` on the user document). Each verification attempt increments its counter atomically before the code is compared. After 5 incorrect attempts, the code is erased and the endpoint answers `429` until a new code is requested; issuing a new code resets the counter. Codes are compared in constant time. The counters apply to email verification, two-factor sign-in, password reset, password change, and account deletion.
+
 ### JWT Secret
 
 The `JWT_SECRET` environment variable must be a long, random string. Generate one with:
@@ -176,9 +180,10 @@ Credentials (`credentials: true`) are enabled so the browser can send the `Autho
 5. **Use a strong, unique `JWT_SECRET`.** Rotate it if you suspect it has been compromised (this logs out all users).
 6. **Restrict MongoDB network access** to the server's IP only.
 7. **Keep dependencies updated.** Run `npm audit` and `flutter pub outdated` regularly.
-8. **Add rate limiting** to `/auth/login`, `/auth/register`, and every code-verification endpoint (`/auth/verify-email`, `/auth/verify-2fa`, `/auth/reset-password`, `/users/confirm-password-change`, `/users/confirm-account-deletion`) using `express-rate-limit`. This is not currently implemented, and six-digit codes have no attempt cap today.
-9. **Protect or remove `/manual-cleanup`.** It is currently unauthenticated, so anyone who can reach the server can trigger the cleanup job. Require a secret header or an authenticated admin, or disable it in production.
+8. **Rate limiting is implemented.** `/auth/*` allows 30 requests per 15 minutes per IP (`express-rate-limit`), and `trust proxy` is set so the limit sees real client IPs behind Render. Code verification is additionally capped per code (see Code Attempt Limits). If you add more public endpoints, give them a limiter too.
+9. **`/manual-cleanup` is protected.** It accepts POST only and requires an `x-cleanup-secret` header matching the `CLEANUP_SECRET` environment variable. If `CLEANUP_SECRET` is unset the route answers 404, so it is off by default.
 10. **Store the Firebase service account as an environment variable**, not a file on disk, especially on platforms with ephemeral filesystems (Render, Heroku). Key files matching `*firebase-adminsdk*.json` are git-ignored; if one was ever committed, rotate the key.
+11. **Generate `CLEANUP_SECRET`** with `openssl rand -hex 32` and keep it in environment variables only.
 
 ---
 

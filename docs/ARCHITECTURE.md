@@ -141,12 +141,25 @@ Request
   → CORS middleware (origin controlled by ALLOWED_ORIGINS env var)
   → JSON and URL-encoded body parsers
   → Request logger
-  → Public routes: /health, /wake-up, /manual-cleanup, /auth/* (except /auth/validate)
+  → Public routes:
+       /health
+       /wake-up
+       POST /manual-cleanup (requires x-cleanup-secret header)
+       /auth/* (IP rate limit, except /auth/validate)
   → authenticateToken middleware (JWT verify, User.findById, isActive check)
-  → Protected routes: /tasks, /teams, /notifications, /users, /auth/validate
+  → Protected routes:
+       /tasks
+       /teams
+       /notifications
+       /users
+       /auth/validate
   → 404 handler
   → Error handler (500)
 ```
+
+The `/auth/*` routes are rate-limited to 30 requests per 15 minutes per IP, except `/auth/validate`. This helps limit repeated authentication requests. OTP verification endpoints also enforce their own per-code attempt limits.
+
+`POST /manual-cleanup` is a public utility route protected by a separate shared secret rather than a JWT. Requests must include the `x-cleanup-secret` header with the value configured in the backend's `CLEANUP_SECRET` environment variable. Requests with an incorrect secret receive `401`; if `CLEANUP_SECRET` is not configured, the endpoint responds with `404`. The endpoint does not support GET requests.
 
 ### Authentication Middleware (`backend/src/middleware/authMiddleware.ts`)
 
@@ -183,7 +196,7 @@ This design means the `Task` collection only holds tasks that are active or comp
 - Saves in-app `Notification` documents to MongoDB alongside each FCM send
 - Task-assigned and task-completed notifications are skipped when the team's setting or the recipient's own setting turns them off
 
-### Email and OTP Services (`emailService.ts`, `otpService.ts`)
+### Email and OTP Services (`emailService.ts`, `otpService.ts`, `otpVerify.ts`)
 
 `emailService.ts` sends mail through the Gmail REST API over HTTPS using an OAuth2 refresh token; the access token is cached in memory and refreshed lazily. `otpService.ts` provides `generateAndSendOtp()`, the shared shape of every code flow: generate a 6-digit code, persist it with an expiry, then try to send it and report `sent` to the caller, which decides whether a send failure fails the request.
 
@@ -194,6 +207,14 @@ This design means the `Task` collection only holds tasks that are active or comp
 | Password reset, password change, account deletion | 10 minutes |
 
 Resend and request endpoints enforce a 60-second cooldown derived from the stored expiry timestamp.
+
+Each one-time code has its own attempt counter stored under `otpAttempts` on the user document. Verification attempts increment the corresponding counter before comparing the submitted code. After five incorrect attempts, the code and expiry are cleared, and the endpoint responds with `429 Too Many Requests`. Requesting a new code resets the relevant counter. Code comparison uses constant-time comparison to reduce timing-based information leakage.
+
+### Rate Limiting and Cleanup Security
+
+The authentication rate limiter applies to `/auth/*` routes except `/auth/validate`, with a limit of 30 requests per 15 minutes per IP address.
+
+The manual cleanup endpoint is intended for the scheduled external cleanup request. It accepts only `POST` and requires the `x-cleanup-secret` header to match `CLEANUP_SECRET`. Keep this secret in the backend environment configuration and the external scheduler's request headers; do not commit it to the repository.
 
 ---
 
@@ -297,6 +318,7 @@ User {
   notificationSettings: { email, push, inApp, taskAssigned, ... }
   fcmTokens: [{ token, platform, lastUsed }]
   one-time code fields (verification, 2FA, reset, change, deletion)  # select: false
+  otpAttempts: { emailVerification, twoFactor, passwordReset, passwordChange, deleteAccount }
 }
 ```
 

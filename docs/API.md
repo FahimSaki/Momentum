@@ -7,7 +7,7 @@ Base URL:
 
 All protected endpoints require the header:
 
-```
+```http
 Authorization: Bearer <jwt_token>
 ```
 
@@ -57,7 +57,7 @@ Confirm the OTP sent at registration (or by `resend-verification`).
 
 **Response 200** `{ "message": "Email verified successfully. You can now log in." }`
 
-**Errors**: `400` missing/invalid/expired code, `404` account not found
+**Errors**: `400` missing/invalid/expired code, `404` account not found, `429` too many incorrect attempts (request a new code)
 
 ---
 
@@ -104,8 +104,20 @@ Authenticate an existing user. The response shape depends on the account's email
     "hasPassword": true,
     "inviteId": "swift-tiger-1234",
     "isPublic": true,
-    "profileVisibility": { "showEmail": false, "showName": true, "showBio": true },
-    "notificationSettings": { "email": true, "push": true, "inApp": true, "taskAssigned": true, "taskCompleted": true, "teamInvitations": true, "dailyReminder": false },
+    "profileVisibility": {
+      "showEmail": false,
+      "showName": true,
+      "showBio": true
+    },
+    "notificationSettings": {
+      "email": true,
+      "push": true,
+      "inApp": true,
+      "taskAssigned": true,
+      "taskCompleted": true,
+      "teamInvitations": true,
+      "dailyReminder": false
+    },
     "teams": [],
     "lastLoginAt": "..."
   },
@@ -151,7 +163,7 @@ Complete login for an account with two-factor authentication enabled. The code e
 
 **Response 200** — identical shape to a normal login (`token`, `user`, `"message": "Login successful"`)
 
-**Errors**: `400` missing/invalid/expired code, `404` account not found
+**Errors**: `400` missing/invalid/expired code, `404` account not found, `429` too many incorrect attempts (request a new code)
 
 ---
 
@@ -198,12 +210,16 @@ Finish a password reset with the emailed code. A successful reset also signs the
 **Request body**
 
 ```json
-{ "email": "jane@example.com", "code": "123456", "newPassword": "atleast6chars" }
+{
+  "email": "jane@example.com",
+  "code": "123456",
+  "newPassword": "atleast6chars"
+}
 ```
 
 **Response 200** — identical shape to a normal login (`token`, `user`), with `"message": "Password reset successful"`
 
-**Errors**: `400` missing fields / password under 6 chars / no code on file / expired / invalid code, `404` no account with that email
+**Errors**: `400` missing fields / password under 6 chars / no code on file / expired / invalid code, `404` no account with that email, `429` too many incorrect attempts (request a new code)
 
 ---
 
@@ -215,7 +231,7 @@ Invalidate the session client-side (stateless – the client discards the token;
 
 ---
 
-### GET /auth/validate  *(protected)*
+### GET /auth/validate _(protected)_
 
 Verify a JWT is still valid, belongs to an active (non-deactivated) account, and return the current user.
 
@@ -239,7 +255,7 @@ Verify a JWT is still valid, belongs to an active (non-deactivated) account, and
 
 ---
 
-## Tasks  *(all protected)*
+## Tasks _(all protected)_
 
 ### GET /tasks
 
@@ -248,7 +264,7 @@ Fetch tasks assigned to the authenticated user. There is no way to request anoth
 **Query parameters**
 
 | Param | Type | Description |
-| ------- | ------ | ------------- |
+| --- | --- | --- |
 | `teamId` | string | Filter by team |
 | `type` | `personal` \| `team` \| `all` | Default: `all` |
 | `status` | `active` \| `archived` \| `all` | Default: `active`. `active` includes non-archived tasks plus completed tasks that the cleanup job has not removed yet |
@@ -347,7 +363,7 @@ Retrieve historical completion data for the heatmap. Returns the caller's own hi
 **Query parameters**
 
 | Param | Type | Description |
-|-------|------|-------------|
+| --- | --- | --- |
 | `teamId` | string | Filter by team (members only) |
 
 **Response 200** – array of `TaskHistory` objects:
@@ -397,7 +413,7 @@ Get tasks for a specific team. Every team member sees every task in the team, no
 
 ---
 
-## Teams  *(all protected)*
+## Teams _(all protected)_
 
 ### GET /teams
 
@@ -564,7 +580,7 @@ Leave a team.
 
 ---
 
-## Users  *(all protected)*
+## Users _(all protected)_
 
 ### GET /users/profile
 
@@ -630,7 +646,7 @@ Search for users to invite to a team.
 **Query parameters**
 
 | Param | Type | Description |
-|-------|------|-------------|
+| --- | --- | --- |
 | `q` | string | Minimum 2 characters; matches the invite ID, and the name or email where the user allows it to be shown |
 | `limit` | number | Default 20, max 50 |
 
@@ -646,7 +662,11 @@ Only active users with `isPublic: true` are returned, and the requesting user is
     "inviteId": "swift-tiger-1234",
     "avatar": null,
     "bio": "...",
-    "profileVisibility": { "showEmail": false, "showName": true, "showBio": true }
+    "profileVisibility": {
+      "showEmail": false,
+      "showName": true,
+      "showBio": true
+    }
   }
 ]
 ```
@@ -722,7 +742,7 @@ Step 2: verify the emailed code and apply the new password.
 
 **Response 200** `{ "message": "Password changed successfully" }`
 
-**Errors**: `400` missing/invalid/expired code, `400` new password under 6 characters
+**Errors**: `400` missing/invalid/expired code, `400` new password under 6 characters, `429` too many incorrect attempts (request a new code)
 
 ---
 
@@ -764,11 +784,11 @@ Confirm the OTP from `request-account-deletion` and deactivate the account (`isA
 
 **Response 200** `{ "message": "Account deleted successfully" }`
 
-**Errors**: `400` missing/invalid/expired code
+**Errors**: `400` missing/invalid/expired code, `429` too many incorrect attempts (request a new code)
 
 ---
 
-## Notifications  *(all protected)*
+## Notifications _(all protected)_
 
 ### GET /notifications
 
@@ -777,7 +797,7 @@ Fetch notifications for the authenticated user.
 **Query parameters**
 
 | Param | Type | Default | Description |
-| ------- | ------ | --------- | ------------- |
+| --- | --- | --- | --- |
 | `page` | number | 1 | Page number |
 | `limit` | number | 20 | Results per page (max 50) |
 | `unreadOnly` | boolean | false | Return only unread notifications |
@@ -794,7 +814,12 @@ Fetch notifications for the authenticated user.
       "message": "Jane assigned you: \"Write tests\"",
       "isRead": false,
       "createdAt": "...",
-      "sender": { "_id": "...", "name": "Jane Doe", "email": "...", "avatar": null },
+      "sender": {
+        "_id": "...",
+        "name": "Jane Doe",
+        "email": "...",
+        "avatar": null
+      },
       "team": { "_id": "...", "name": "Frontend Squad" },
       "task": { "_id": "...", "name": "Write tests" },
       "data": { "taskId": "...", "taskName": "...", "assignerName": "Jane Doe" }
@@ -848,7 +873,7 @@ Delete a single notification.
 
 ## Utility Endpoints
 
-These routes do not require authentication.
+These routes do not require a JWT. `/manual-cleanup` requires its own secret header.
 
 ### GET /health
 
@@ -866,11 +891,21 @@ Ping to wake a sleeping Render.com instance.
 
 ---
 
-### GET /manual-cleanup
-
 ### POST /manual-cleanup
 
 Trigger the daily cleanup job immediately.
+
+**Authentication:** Requires the `x-cleanup-secret` header matching the server's `CLEANUP_SECRET` environment variable.
+
+**Request:**
+
+```bash
+curl -X POST \
+  -H "x-cleanup-secret: $CLEANUP_SECRET" \
+  https://your-backend/manual-cleanup
+```
+
+GET requests are not supported. If `CLEANUP_SECRET` is unset, the endpoint returns `404`.
 
 **Response 200**
 
@@ -886,7 +921,9 @@ Trigger the daily cleanup job immediately.
 }
 ```
 
-This endpoint is currently unauthenticated; see the production recommendations in [SECURITY.md](SECURITY.md).
+**Errors:**
+- `401` — Missing or incorrect secret.
+- `404` — Cleanup endpoint disabled.
 
 ---
 
@@ -939,10 +976,10 @@ All errors return:
 Validation failures on some endpoints also include an `errors` array.
 
 | Status | Meaning |
-| -------- | --------- |
+| --- | --- |
 | 400 | Bad request / validation error |
 | 401 | Missing or invalid token, or invalid credentials |
 | 403 | Valid token but insufficient permission |
 | 404 | Resource not found |
-| 429 | Code requested again within the 60-second cooldown |
+| 429 | Code requested again within the 60-second cooldown, too many incorrect code attempts (request a new code), or too many requests from one IP |
 | 500 | Unexpected server error |

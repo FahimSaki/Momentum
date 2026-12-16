@@ -93,10 +93,12 @@ Historical data is loaded from `GET /tasks/history` when the app initialises. If
 
 1. Check the backend logs – the `getTaskHistory` controller logs any errors.
 2. Verify `TaskHistory` documents exist in MongoDB (`db.taskhistories.find()`).
-3. If you migrated from an older version that didn't populate `TaskHistory`, run the manual cleanup once to backfill it:
+3. If you migrated from an older version that didn't populate `TaskHistory`, run the manual cleanup once to backfill it. This requires the configured `CLEANUP_SECRET`:
 
 ```bash
-curl -X POST https://your-backend/manual-cleanup
+curl -X POST \
+  -H "x-cleanup-secret: $CLEANUP_SECRET" \
+  https://your-backend/manual-cleanup
 ```
 
 ---
@@ -186,6 +188,14 @@ The server logs "Email disabled — missing env vars" at startup when any of `GM
 
 ---
 
+### Too many incorrect attempts or 429 during verification
+
+Each one-time code allows up to 5 incorrect attempts. After the fifth incorrect attempt, the code is erased and verification returns `429`. Use the resend option to request a new code; issuing a new code resets that code's attempt counter.
+
+Authentication routes (except `/auth/validate`) are also limited to 30 requests per 15 minutes per IP. If you reach this limit, wait for the rate-limit window to expire before trying again.
+
+---
+
 ### `E11000` duplicate key on `assignedBy_1_clientId_1` when creating tasks
 
 An older version of the `Task` schema built this index with `sparse: true`, which on a compound index still indexes every task and collides on the second task a user creates without a `clientId`. The schema now uses a partial index. On a database that still has the old index, run once from `backend/`:
@@ -210,7 +220,15 @@ The cron is scheduled at `5 0 * * *` UTC (12:05 AM). Verify:
 
 1. The server was running at that time (check Render logs).
 2. The `startScheduler()` call in `backend/src/index.ts` is reached after DB connection.
-3. Trigger manually to confirm the logic works: `POST /manual-cleanup` (or `GET /manual-cleanup`).
+3. Trigger manually to confirm the logic works. The manual cleanup endpoint requires a POST request and the configured `CLEANUP_SECRET`:
+
+```bash
+curl -X POST \
+  -H "x-cleanup-secret: $CLEANUP_SECRET" \
+  https://your-backend/manual-cleanup
+```
+
+If the response is `404`, check that `CLEANUP_SECRET` is set in the server environment. If the response is `401`, check that the `x-cleanup-secret` header matches the configured secret. `GET /manual-cleanup` is not supported.
 
 ---
 

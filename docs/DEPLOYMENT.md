@@ -22,12 +22,13 @@ The production backend is hosted at `https://momentum-g7ah.onrender.com`.
 | Start command | `npm start` |
 | Instance type | Free or Starter |
 
-1. Under **Environment**, add the following variables:
+4. Under **Environment**, add the following variables:
 
 | Key | Value |
 | ----- | ------- |
 | `MONGODB_URI` | Your MongoDB Atlas connection string |
 | `JWT_SECRET` | A long random secret (use `openssl rand -hex 32`) |
+| `CLEANUP_SECRET` | A long random secret for protecting `POST /manual-cleanup` (use `openssl rand -hex 32`) |
 | `PORT` | `10000` |
 | `NODE_ENV` | `production` |
 | `GMAIL_CLIENT_ID` | OAuth2 client ID for the Gmail account that sends OTP emails |
@@ -44,7 +45,9 @@ The production backend is hosted at `https://momentum-g7ah.onrender.com`.
 
 > If `ALLOWED_ORIGINS` is not set, the server defaults to allowing all origins (`*`). Set it explicitly in production.
 
-1. Click **Create Web Service**. Render runs `npm install && npm run build` to compile TypeScript, then starts the server with `npm start` (which runs `node dist/index.js`).
+> **Manual cleanup security:** `POST /manual-cleanup` requires the `x-cleanup-secret` request header to match `CLEANUP_SECRET`. The endpoint returns `404` if `CLEANUP_SECRET` is not configured and `401` if the supplied secret is incorrect. `GET /manual-cleanup` is not supported. Keep the secret private and configure it in your cron-job.org POST job.
+
+5. Click **Create Web Service**. Render runs `npm install && npm run build` to compile TypeScript, then starts the server with `npm start` (which runs `node dist/index.js`).
 
 ### Keep-Alive
 
@@ -91,9 +94,9 @@ Vercel does not build the Flutter app. It serves a pre-built static snapshot com
 flutter build web --release
 ```
 
-1. Replace the contents of `buildx/web/` with the contents of `build/web/`.
-2. Confirm the files that must reach production are present in `buildx/web/`: `index.html`, `vercel.json`, `firebase-messaging-sw.js`, and `manifest.json`. They originate in `web/` and are copied into `build/web/` by the build.
-3. Commit and push. Vercel serves the new snapshot.
+2. Replace the contents of `buildx/web/` with the contents of `build/web/`.
+3. Confirm the files that must reach production are present in `buildx/web/`: `index.html`, `vercel.json`, `firebase-messaging-sw.js`, and `manifest.json`. They originate in `web/` and are copied into `build/web/` by the build.
+4. Commit and push. Vercel serves the new snapshot.
 
 `vercel.json` sets `Cross-Origin-Opener-Policy: same-origin-allow-popups` and `Cross-Origin-Embedder-Policy: unsafe-none` on every response.
 
@@ -124,7 +127,7 @@ keytool -genkey -v -keystore ~/upload-keystore.jks \
   -alias upload
 ```
 
-1. Create `android/key.properties` (do not commit):
+2. Create `android/key.properties` (do not commit):
 
 ```
 storePassword=<your-store-password>
@@ -133,9 +136,9 @@ keyAlias=upload
 storeFile=<path-to>/upload-keystore.jks
 ```
 
-1. Reference `key.properties` in `android/app/build.gradle.kts` (standard Flutter signing config). The release build type currently signs with the debug key.
+3. Reference `key.properties` in `android/app/build.gradle.kts` (standard Flutter signing config). The release build type currently signs with the debug key.
 
-2. Build:
+4. Build:
 
 ```bash
 flutter build apk --release --split-per-abi
@@ -145,7 +148,7 @@ flutter build appbundle --release
 APK files go to `build/app/outputs/flutter-apk/`.
 The AAB goes to `build/app/outputs/bundle/release/`.
 
-### Google Services
+### Google Services Android
 
 `android/app/google-services.json` is required for Firebase. It is listed in `.gitignore`. In CI (GitHub Actions) it is injected from the `GOOGLE_SERVICES_JSON` secret (base64-encoded):
 
@@ -171,7 +174,7 @@ flutter build ios --release
 
 Then open `ios/Runner.xcworkspace` in Xcode, select the Runner target, set your Team and Bundle Identifier, and use **Product → Archive** to create a distributable build.
 
-### Google Services
+### Google Services iOS
 
 `ios/Runner/GoogleService-Info.plist` is required for Firebase. It is injected in CI from the `GOOGLE_SERVICES_PLIST` secret (base64-encoded):
 
@@ -210,6 +213,7 @@ The CI workflow only checks the already-deployed production server (`/wake-up`, 
 | ---------- | ---------- | ------------- |
 | `MONGODB_URI` | Yes | MongoDB connection string |
 | `JWT_SECRET` | Yes | Secret for signing JWTs |
+| `CLEANUP_SECRET` | No | Secret required by `POST /manual-cleanup`; callers must send it in the `x-cleanup-secret` header. The endpoint returns `404` if unset. |
 | `PORT` | No | Server port (default 10000) |
 | `NODE_ENV` | No | `development` or `production`. Use `production` on every deployed server; `development` prints one-time codes to the console when email fails |
 | `ALLOWED_ORIGINS` | No | Comma-separated list of allowed CORS origins; defaults to `*` if unset |

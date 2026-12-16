@@ -23,6 +23,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Version
 - Per-user calendar days: completions are stamped with the user's own date from the device UTC offset, and each completed task carries `archiveExpiresAt`, the end of the completing user's day; an hourly job removes expired tasks after saving their days to history
 - Development console fallback for one-time codes when `NODE_ENV=development` and email cannot be sent
 - `ApiException`, so error messages from the backend reach the user
+- Per-code OTP attempt limits: after five incorrect attempts, the code is invalidated and the endpoint returns `429 Too Many Requests`; issuing a new code resets its counter
+- Constant-time comparison for OTP verification codes
+- IP-based rate limiting for `/auth/*` routes, excluding `/auth/validate`
+- `CLEANUP_SECRET` protection for `POST /manual-cleanup` through the `x-cleanup-secret` request header
 
 ### Changed
 
@@ -41,9 +45,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Version
 
 - The team `taskAutoDelete` setting, which was never enforced
 - The `userId` parameter on `GET /tasks` and `GET /tasks/history`
+- `GET /manual-cleanup`; manual cleanup now accepts POST requests only
 
 ### Fixed
 
+- Six-digit OTP codes could previously be guessed repeatedly within their validity period because verification had no per-code attempt limit
+- `/manual-cleanup` could previously be triggered without a shared secret and accepted GET requests
 - Any signed-in user could read another user's tasks and history through the `userId` parameter
 - Firebase service account keys saved under the documented filename are now git-ignored
 - Completed tasks could end up hidden, and heatmap days could be missing or shifted, because the app and the server disagreed about which day a completion belonged to

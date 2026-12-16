@@ -49,6 +49,11 @@ JWT_SECRET=replace-with-a-long-random-string
 PORT=10000
 NODE_ENV=development
 
+# Optional – protects POST /manual-cleanup
+# Generate with: openssl rand -hex 32
+# Send this value in the x-cleanup-secret request header.
+# CLEANUP_SECRET=replace-with-a-long-random-secret
+
 # Required – outgoing email (registration OTP, 2FA codes, password-reset,
 # password-change, and account-deletion codes)
 # Sent via the Gmail REST API over HTTPS, not SMTP — see "Gmail OAuth2 Setup" below.
@@ -71,6 +76,8 @@ FIREBASE_SERVICE_ACCOUNT_PATH=./momentum-firebase-adminsdk.json
 # Option B: paste the entire JSON as a single-line string (good for CI/hosting)
 # FIREBASE_SERVICE_ACCOUNT_JSON={"type":"service_account","project_id":"..."}
 ```
+
+`CLEANUP_SECRET` is optional for normal backend operation. If configured, it protects `POST /manual-cleanup`, which requires the matching `x-cleanup-secret` header. The endpoint returns `404` when the secret is not configured and `401` when the supplied secret is incorrect. `GET /manual-cleanup` is not supported.
 
 If neither Firebase option is set the app will still work – push notifications are silently skipped and in-app notifications still save to MongoDB.
 
@@ -172,9 +179,9 @@ Firebase is required only for push notifications. The app runs fully without it.
 2. Save the downloaded JSON as `backend/momentum-firebase-adminsdk.json`. Any file matching `*firebase-adminsdk*.json` is git-ignored.
 3. Add to `.env`:
 
-   ```env
-   FIREBASE_SERVICE_ACCOUNT_PATH=./momentum-firebase-adminsdk.json
-   ```
+```env
+FIREBASE_SERVICE_ACCOUNT_PATH=./momentum-firebase-adminsdk.json
+```
 
 ### Regenerate `firebase_options.dart`
 
@@ -195,9 +202,9 @@ Email and password sign-in works without any of this. Google Sign-In needs an OA
 2. Set it as `_googleClientId` in `lib/services/auth_service.dart`. The app uses it as the client ID on web and as the server client ID on Android and iOS.
 3. For web, add your site origin **with a trailing slash** as an authorised redirect URI, for example `https://your-app.vercel.app/`. For local web development, run on a fixed port and register that address too:
 
-   ```bash
-   flutter run -d chrome --web-port 5000   # register http://localhost:5000/
-   ```
+```bash
+flutter run -d chrome --web-port 5000   # register http://localhost:5000/
+```
 
 4. For Android, add your debug and release SHA-1 fingerprints to the Android app in Firebase.
 5. Set `GOOGLE_CLIENT_ID` in the backend `.env` so the server accepts tokens issued for your client.
